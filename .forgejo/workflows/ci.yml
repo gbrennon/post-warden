@@ -17,6 +17,13 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v7.0.1
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
       - name: Build
         uses: ./.forgejo/actions/build
 
@@ -26,6 +33,13 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v7.0.1
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
       - name: Lint
         uses: ./.forgejo/actions/lint
 
@@ -59,6 +73,8 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - name: Install dependencies
+        run: npm ci
       - name: Devvit preflight
         uses: ./.forgejo/actions/devvit-preflight
 
