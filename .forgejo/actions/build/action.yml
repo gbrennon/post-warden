@@ -1,0 +1,9 @@
+name: Build
+
+description: Run typecheck, unit tests, and production build.
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: scripts/ci-build.sh

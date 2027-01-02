@@ -1,0 +1,31 @@
+name: Update changelog
+
+description: Generate and push the git-cliff changelog.
+
+inputs:
+  target-branch:
+    description: Branch to update.
+    required: true
+  version:
+    description: Release tag to promote the unreleased section into.
+    required: false
+    default: ''
+  git-user-name:
+    description: Git author name.
+    required: false
+    default: forgejo-actions[bot]
+  git-user-email:
+    description: Git author email.
+    required: false
+    default: forgejo-actions[bot]@codeberg.org
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        TARGET_BRANCH: ${{ inputs.target-branch }}
+        VERSION: ${{ inputs.version }}
+        GIT_USER_NAME: ${{ inputs.git-user-name }}
+        GIT_USER_EMAIL: ${{ inputs.git-user-email }}
+      run: scripts/update-changelog.sh

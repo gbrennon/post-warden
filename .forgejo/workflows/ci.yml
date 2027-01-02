@@ -16,72 +16,18 @@ jobs:
     runs-on: codeberg-small
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js 24
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Typecheck
-        run: npm run test:types
-
-      - name: Unit tests
-        run: npm run test:unit
-
+        uses: actions/checkout@v7.0.1
       - name: Build
-        run: npm run build
+        uses: ./.forgejo/actions/build
 
   lint:
     if: github.event.action != 'closed'
     runs-on: codeberg-small
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js 24
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: TypeScript lint
-        run: npm run lint
-
-      - name: Install shellcheck
-        shell: bash
-        run: |
-          set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install --yes shellcheck
-
-      - name: Download actionlint
-        shell: bash
-        run: |
-          actionlint_dir="$RUNNER_TEMP/actionlint"
-          mkdir -p "$actionlint_dir"
-          bash <(curl -fsSL \
-            https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) \
-            1.7.7 "$actionlint_dir"
-          "$actionlint_dir/actionlint" -config-file .actionlint.yaml .forgejo/workflows/*.yml
-
-      - name: Shellcheck scripts
-        shell: bash
-        run: |
-          mapfile -d '' shell_scripts < <(find . -type f -name '*.sh' \
-            -not -path './node_modules/*' -print0)
-          if ((${#shell_scripts[@]} == 0)); then
-            echo 'No shell scripts to check'
-          else
-            shellcheck "${shell_scripts[@]}"
-          fi
+        uses: actions/checkout@v7.0.1
+      - name: Lint
+        uses: ./.forgejo/actions/lint
 
   release-version:
     if: >-
@@ -90,28 +36,15 @@ jobs:
     runs-on: codeberg-small
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
-
+        uses: actions/checkout@v7.0.1
       - name: Set up Node.js 24
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
-
       - name: Compare release branch and package versions
-        env:
-          RELEASE_BRANCH: ${{ github.head_ref }}
-        run: |
-          if [[ ! "$RELEASE_BRANCH" =~ ^release/v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
-            echo "Release branches must match release/vX.Y.Z"
-            exit 1
-          fi
-          branch_version="${BASH_REMATCH[1]}"
-          package_version="$(node -p "require('./package.json').version")"
-          if [[ "$branch_version" != "$package_version" ]]; then
-            echo "Branch version $branch_version does not match package.json $package_version"
-            exit 1
-          fi
-          echo "Release version $package_version is consistent"
+        uses: ./.forgejo/actions/release-version
+        with:
+          release-branch: ${{ github.head_ref }}
 
   devvit-preflight:
     if: >-
@@ -120,74 +53,35 @@ jobs:
     runs-on: codeberg-small
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
-
+        uses: actions/checkout@v7.0.1
       - name: Set up Node.js 24
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
           cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Configure Devvit authentication
-        env:
-          DEVVIT_TOKEN: ${{ secrets.DEVVIT_TOKEN }}
-        run: |
-          test -n "$DEVVIT_TOKEN"
-          mkdir -p "$HOME/.devvit"
-          printf '%s' "$DEVVIT_TOKEN" > "$HOME/.devvit/token"
-          chmod 600 "$HOME/.devvit/token"
-
-      - name: Verify Devvit authentication
-        run: npx --no-install devvit whoami
+      - name: Devvit preflight
+        uses: ./.forgejo/actions/devvit-preflight
 
   changelog:
-    needs: deploy
     if: >-
-      needs.deploy.result == 'success' &&
       github.event.pull_request.merged == true &&
-      startsWith(github.event.pull_request.head.ref, 'release/v')
+      !startsWith(github.event.pull_request.head.ref, 'release/v') &&
+      !startsWith(github.event.pull_request.head.ref, 'chore/changelog/')
     runs-on: codeberg-small
     steps:
       - name: Check out main
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
         with:
           ref: main
           fetch-depth: 0
-
-      - name: Update changelog
-        env:
-          RELEASE_BRANCH: ${{ github.event.pull_request.head.ref }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          if [[ ! "$RELEASE_BRANCH" =~ ^release/v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
-            echo "Release branches must match release/vX.Y.Z"
-            exit 1
-          fi
-          version="${BASH_REMATCH[1]}"
-          date="$(date -u +%Y-%m-%d)"
-          if [[ ! -f CHANGELOG.md ]]; then
-            printf '# Changelog\n\n' > CHANGELOG.md
-          fi
-          if grep -q "^## \[$version\]" CHANGELOG.md; then
-            echo "CHANGELOG.md already contains $version"
-            exit 0
-          fi
-          temp_file="$(mktemp)"
-          {
-            head -n 1 CHANGELOG.md
-            printf '\n## [%s] - %s\n\n- Merged release PR #%s.\n' \
-              "$version" "$date" "$PR_NUMBER"
-            tail -n +2 CHANGELOG.md
-          } > "$temp_file"
-          mv "$temp_file" CHANGELOG.md
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add CHANGELOG.md
-          git commit -m "docs: update changelog for $version"
-          git push origin HEAD:main
+      - name: Install git-cliff
+        uses: ./.forgejo/actions/install-git-cliff
+      - name: Update unreleased changelog
+        uses: ./.forgejo/actions/update-changelog
+        with:
+          target-branch: main
+          git-user-name: ${{ github.event.pull_request.user.login }}
+          git-user-email: ${{ github.event.pull_request.user.login }}@users.noreply.codeberg.org
 
   deploy:
     if: >-
@@ -196,40 +90,17 @@ jobs:
     runs-on: codeberg-small
     steps:
       - name: Check out main
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
         with:
           ref: main
-
       - name: Set up Node.js 24
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
           cache: npm
-
       - name: Install dependencies
         run: npm ci
-
-      - name: Configure Devvit authentication
+      - name: Deploy release
+        uses: ./.forgejo/actions/deploy-release
         env:
           DEVVIT_TOKEN: ${{ secrets.DEVVIT_TOKEN }}
-        run: |
-          test -n "$DEVVIT_TOKEN"
-          mkdir -p "$HOME/.devvit"
-          printf '%s' "$DEVVIT_TOKEN" > "$HOME/.devvit/token"
-          chmod 600 "$HOME/.devvit/token"
-
-      - name: Upload merged release
-        env:
-          RELEASE_BRANCH: ${{ github.event.pull_request.head.ref }}
-        run: |
-          if [[ ! "$RELEASE_BRANCH" =~ ^release/v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
-            echo "Release branches must match release/vX.Y.Z"
-            exit 1
-          fi
-          branch_version="${BASH_REMATCH[1]}"
-          package_version="$(node -p "require('./package.json').version")"
-          if [[ "$branch_version" != "$package_version" ]]; then
-            echo "Branch version $branch_version does not match package.json $package_version"
-            exit 1
-          fi
-          npm run deploy -- --version "$package_version"

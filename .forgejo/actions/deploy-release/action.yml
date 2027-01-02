@@ -1,0 +1,9 @@
+name: Deploy release
+
+description: Upload the release version after validation.
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: scripts/deploy-release.sh

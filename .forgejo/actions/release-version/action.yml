@@ -1,0 +1,16 @@
+name: Validate release version
+
+description: Ensure the release branch and package version match.
+
+inputs:
+  release-branch:
+    description: Release branch name.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        RELEASE_BRANCH: ${{ inputs.release-branch }}
+      run: scripts/check-release-version.sh

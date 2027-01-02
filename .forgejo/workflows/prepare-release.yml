@@ -1,0 +1,39 @@
+name: Prepare release
+
+on:
+  push:
+    branches:
+      - 'release/v*'
+    paths-ignore:
+      - CHANGELOG.md
+
+concurrency:
+  group: prepare-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  changelog:
+    runs-on: codeberg-small
+    steps:
+      - name: Check out release branch
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ github.ref_name }}
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+      - name: Validate release
+        uses: ./.forgejo/actions/release-version
+        with:
+          release-branch: ${{ github.ref_name }}
+      - name: Install git-cliff
+        uses: ./.forgejo/actions/install-git-cliff
+      - name: Promote unreleased changelog
+        uses: ./.forgejo/actions/update-changelog
+        with:
+          target-branch: ${{ github.ref_name }}
+          version: ${{ github.ref_name }}
+          git-user-name: ${{ github.actor }}
+          git-user-email: ${{ github.actor }}@users.noreply.codeberg.org

@@ -1,0 +1,9 @@
+name: Lint
+
+description: Run TypeScript linting, actionlint, and shellcheck.
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: scripts/ci-lint.sh

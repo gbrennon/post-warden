@@ -1,0 +1,14 @@
+name: Install git-cliff
+
+description: Install the pinned git-cliff release.
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GIT_CLIFF_INSTALL_DIR: ${{ runner.temp }}/git-cliff/bin
+      run: |
+        scripts/install-git-cliff.sh
+        echo "$GIT_CLIFF_INSTALL_DIR" >> "$GITHUB_PATH"
+        "$GIT_CLIFF_INSTALL_DIR/git-cliff" --version

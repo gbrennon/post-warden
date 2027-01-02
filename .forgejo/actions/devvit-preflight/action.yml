@@ -1,0 +1,9 @@
+name: Devvit preflight
+
+description: Verify the configured Devvit token without uploading.
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: scripts/devvit-preflight.sh
